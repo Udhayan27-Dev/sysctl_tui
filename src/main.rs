@@ -29,12 +29,12 @@ impl App{
             terminal.draw(|frame| self.render(frame))?;
 
             let timeout = TICK_RATE.saturating_sub(last_tick.elapsed());
-           
+
            if event::poll(timeout)? {
                if let Event::Key(key) = event::read()? {
                    self.handle_key(key);
                }
-           } 
+           }
 
            if last_tick.elapsed() >= TICK_RATE {
                self.on_tick();
@@ -63,7 +63,7 @@ impl App{
 
     fn render(&mut self,frame: &mut Frame){
         let text = format!("Rattatui is live ,ticks: #{},key presses: #{}",self.ticks,self.key_presses);
-        
+        frame.render_widget(Paragraph::new(text), frame.area());
     }
 }
 
