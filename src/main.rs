@@ -5,6 +5,7 @@ use ratatui::crossterm::event::{self,Event,KeyEvent,KeyCode};
 use ratatui::widgets::{Block, BorderType, Paragraph};
 use ratatui::style::{Style,Color,Stylize};
 use ratatui::text::{Line,Span};
+use sysinfo::{MINIMUM_CPU_UPDATE_INTERVAL,System};
 
 const TICK_RATE: Duration = Duration::from_millis(500);
 const MUTED: Color= Color::DarkGray;
@@ -12,12 +13,25 @@ const ACCENT: Color = Color::Cyan;
 
 struct App{
     running:bool,
+    system:System,
+    host_name:String,
+    os_name:String
 }
 
 impl App{
     fn new() -> Self{
+
+        let mut system = System::new_all().expect("Failed to initialize sysinfo");
+        std::thread::sleep(MINIMUM_CPU_UPDATE_INTERVAL);
+        system.refresh_cpu_usage();
+        
         Self{
             running:true,
+            system,
+            host_name:System::host_name().unwrap_or_else(|_| "unknown".to_string()),
+            os_name:System::os_version().unwrap_or_else(|_| "unknown OS".to_string()),
+            
+            
 
         }
     }
@@ -49,6 +63,11 @@ impl App{
             KeyCode::Char('q') | KeyCode::Esc => self.running = false,
             _ => {}
         }
+    }
+
+    fn on_tick(&mut self){
+        self.system.refresh_cpu_usage();
+        self.system.refresh_memory();
     }
 
     fn render(&mut self,frame: &mut Frame){
@@ -92,7 +111,7 @@ impl App{
     fn render_footer(&mut self,frame:&mut Frame,area:Rect){
         let key = |k: &'static str,desc:&'static str|{
             [
-                Span::styled(format!("{k}"), Style::new().fg(Color::Black).bg(ACCENT)),
+                Span::styled(format!("{k}\t"), Style::new().fg(Color::Black).bg(ACCENT)),
                 Span::styled(format!("{desc}\t"),MUTED),
             ]
         };
