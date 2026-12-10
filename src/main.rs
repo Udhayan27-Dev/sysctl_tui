@@ -25,15 +25,16 @@ impl App{
         std::thread::sleep(MINIMUM_CPU_UPDATE_INTERVAL);
         system.refresh_cpu_usage();
         
-        Self{
+        let mut app = Self{
             running:true,
             system,
             host_name:System::host_name().unwrap_or_else(|_| "unknown".to_string()),
-            os_name:System::os_version().unwrap_or_else(|_| "unknown OS".to_string()),
-            
-            
+            os_name:System::long_os_version().unwrap_or_else(|_| "unknown OS".to_string())
+        };
 
-        }
+        app.on_tick();
+        app
+        
     }
 
     fn run(&mut self, terminal:&mut  DefaultTerminal) -> std::io::Result<()>{
@@ -51,6 +52,7 @@ impl App{
            }
 
            if last_tick.elapsed() >= TICK_RATE {
+               self.on_tick();
                last_tick = Instant::now();
            }
         }
@@ -86,7 +88,7 @@ impl App{
 
         self.render_header(frame, header);
         frame.render_widget(panel("Memory"),memory);
-        frame.render_widget(panel("CPU"), cpu);
+        self.render_cpu(frame, cpu);
         frame.render_widget(panel("History"),history);
         frame.render_widget(panel("Process"),processes);
         self.render_footer(frame, footer);
@@ -94,10 +96,15 @@ impl App{
 
     fn render_header(&mut self,frame: &mut Frame,area: Rect){
         let sep = Span::styled(" |  ", MUTED);
+        let uptime = System::uptime().unwrap();      
         let line = Line::from(vec![
             "Ratatui Monitor".bold().fg(ACCENT),
-            sep,
-            Span::raw("Live System Monitor"),
+            sep.clone(),
+            self.host_name.clone().bold(),
+            sep.clone(),
+            Span::raw(format!("Up {}h {}m",uptime / 3600,uptime % 3600 / 60)),
+            sep.clone(),
+            Span::raw(format!("OS: {}",self.os_name)),
         ]);
 
         let block = Block::bordered()
@@ -124,6 +131,20 @@ impl App{
         .collect();
 
         frame.render_widget(Line::from(spans), area)
+    }
+
+    fn render_cpu(&mut self,frame: &mut Frame,area: Rect){
+        let average = self.system.global_cpu_usage();
+        let lines:Vec<Line> = self
+            .system
+            .cpus()
+            .iter()
+            .enumerate()
+            .map(|(i,cpu)| Line::from(format!("core {i:>2}\t {:>3.0}% ",cpu.usage())))
+            .collect();
+
+        let block = panel(&format!("CPU {average:.0}%"));
+        frame.render_widget(Paragraph::new(lines).block(block), area);
     }
     
 }
